@@ -407,4 +407,4 @@ jobs:
           terraform destroy -auto-approve -input=false
 EOF
 
-git add . && git commit -m "feat: add modular aws eks terraform and github oidc workflows" && git pus
+git add . && git commit -m "add modular aws eks terraform and github oidc workflows" && git push
