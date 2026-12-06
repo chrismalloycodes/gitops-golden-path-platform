@@ -19,6 +19,7 @@ Designed so the full CI/CD, GitOps, and policy-enforcement loop can run at **zer
                                                           |
                                                           +--> [Kyverno Admission Webhook]
                                                                Enforces CPU/memory requests & limits
+```
 
 ---
 
