@@ -1,0 +1,38 @@
+name: Cost Guardrail - Nightly EKS Teardown
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # 04:00 UTC daily (11:00 PM EST)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_DIR: infra/environments/dev
+  AWS_REGION: us-east-1
+
+jobs:
+  destroy-infra:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_OIDC_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform Init & Destroy
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform init
+          terraform destroy -auto-approve -input=false
