@@ -42,3 +42,12 @@ Designed so the full CI/CD, GitOps, and policy-enforcement loop can run at **zer
     └── nightly-teardown.yml        # Scheduled & manual Terraform destroy guardrail for AWS EKS
 ```
 
+## Key Engineering Highlights
+
+- Production-Minded Go Service (apps/go-telemetry-service): Uses Go's net/http ServeMux with explicit ReadHeaderTimeout, structured JSON logging via log/slog, /healthz and /readyz endpoints, unit tests in main_test.go, and a non-root multi-stage Alpine container image.
+
+- Software Supply-Chain Security (.github/workflows/ci-app.yml): Runs `go vet` and `go test -race`, publishes container images to ghcr.io, attaches a CycloneDX SBOM artifact via Anchore Syft, and signs the immutable image digest using keyless Sigstore Cosign over GitHub OIDC.
+
+- GitOps & Policy-as-Code (platform/): Uses Argo CD to reconcile desired state from Git with automated pruning and self-healing, paired with a Kyverno ClusterPolicy (require-container-resources) in Enforce mode to block pods in demo-app missing CPU or memory requests and limits.
+
+- Zero-Secret AWS EKS & OIDC (infra/ & .github/workflows/infra-oidc.yml): Provisions VPC and EKS resources with short-lived GitHub Actions OIDC federation instead of static IAM access keys, plus a nightly/on-demand teardown workflow (nightly-teardown.yml) to prevent runaway cloud spend.
