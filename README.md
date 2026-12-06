@@ -51,3 +51,29 @@ Designed so the full CI/CD, GitOps, and policy-enforcement loop can run at **zer
 - GitOps & Policy-as-Code (platform/): Uses Argo CD to reconcile desired state from Git with automated pruning and self-healing, paired with a Kyverno ClusterPolicy (require-container-resources) in Enforce mode to block pods in demo-app missing CPU or memory requests and limits.
 
 - Zero-Secret AWS EKS & OIDC (infra/ & .github/workflows/infra-oidc.yml): Provisions VPC and EKS resources with short-lived GitHub Actions OIDC federation instead of static IAM access keys, plus a nightly/on-demand teardown workflow (nightly-teardown.yml) to prevent runaway cloud spend.
+
+## Quickstart: Zero-Cost Local Lab (kind + Argo CD + Kyverno)
+
+You can run the Kubernetes, Argo CD, and Kyverno stack locally without AWS credentials or cloud spend:
+
+# 1. Create a local kind cluster
+kind create cluster --name golden-path
+
+# 2. Install Argo CD and Kyverno
+kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -n argocd --server-side --force-conflicts \
+  -f [https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml](https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml)
+
+```bash
+kubectl create namespace kyverno --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply --server-side --force-conflicts \
+  -f [https://github.com/kyverno/kyverno/releases/latest/download/install.yaml](https://github.com/kyverno/kyverno/releases/latest/download/install.yaml)
+
+# 3. Apply the Argo CD Application and target namespace
+kubectl apply -f platform/argocd/root-app.yaml
+kubectl create namespace demo-app --dry-run=client -o yaml | kubectl apply -f -
+
+# 4. Verify Kyverno rejects a pod missing resource requests/limits
+kubectl run bad-pod --image=nginx:alpine -n demo-app --restart=Never
+```
+
