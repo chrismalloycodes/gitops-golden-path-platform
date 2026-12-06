@@ -1,0 +1,71 @@
+name: Static Validation - YAML & Terraform
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/**/k8s/**"
+      - "platform/**"
+      - "infra/**"
+      - ".github/workflows/validate-static.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/**/k8s/**"
+      - "platform/**"
+      - "infra/**"
+      - ".github/workflows/validate-static.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-yaml:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python and yamllint
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install yamllint and lint manifests
+        run: |
+          pip install --quiet yamllint
+          yamllint -d relaxed apps/go-telemetry-service/k8s platform .github/workflows
+
+      - name: Install kubeconform and validate Kubernetes manifests
+        run: |
+          curl -sSL -o /tmp/kubeconform.tar.gz \
+            https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz
+          tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
+          /tmp/kubeconform -strict -summary \
+            -ignore-missing-schemas \
+            apps/go-telemetry-service/k8s/deployment.yaml \
+            apps/go-telemetry-service/k8s/service.yaml
+
+  validate-terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Format check & validate dev environment
+        working-directory: infra/environments/dev
+        run: |
+          terraform fmt -check -recursive ../..
+          terraform init -backend=false
+          terraform validate
+
+      - name: Validate cluster module directly
+        working-directory: infra/modules/cluster
+        run: |
+          terraform init -backend=false
+          terraform validate
