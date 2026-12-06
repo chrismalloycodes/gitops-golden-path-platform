@@ -56,6 +56,7 @@ Designed so the full CI/CD, GitOps, and policy-enforcement loop can run at **zer
 
 You can run the Kubernetes, Argo CD, and Kyverno stack locally without AWS credentials or cloud spend:
 
+```bash
 # 1. Create a local kind cluster
 kind create cluster --name golden-path
 
@@ -64,7 +65,6 @@ kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -n argocd --server-side --force-conflicts \
   -f [https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml](https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml)
 
-```bash
 kubectl create namespace kyverno --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply --server-side --force-conflicts \
   -f [https://github.com/kyverno/kyverno/releases/latest/download/install.yaml](https://github.com/kyverno/kyverno/releases/latest/download/install.yaml)
