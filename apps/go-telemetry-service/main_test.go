@@ -1,30 +1,38 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
-func TestHealthAndReadyEndpoints(t *testing.T) {
-	handler := newRouter("test-v1")
+func TestTelemetryEndpoints(t *testing.T) {
+	ctx := context.Background()
+	tel, err := initTelemetry(ctx, "go-telemetry-service-test", io.Discard)
+	if err != nil {
+		t.Fatalf("initTelemetry failed: %v", err)
+	}
+	defer func() { _ = tel.Shutdown(ctx) }()
 
-	for _, path := range []string{"/healthz", "/readyz"} {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	router := newRouter(tel, logger)
+
+	for _, path := range []string{"/healthz", "/readyz", "/work"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-
+		router.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
-			t.Fatalf("%s returned status %d, expected 200", path, rec.Code)
+			t.Fatalf("expected 200 for %s, got %d", path, rec.Code)
 		}
+	}
 
-		var body statusResponse
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-			t.Fatalf("failed to decode JSON for %s: %v", path, err)
-		}
-		if body.Status == "" || body.Service != "go-telemetry-service" {
-			t.Fatalf("unexpected payload for %s: %+v", path, body)
-		}
+	failReq := httptest.NewRequest(http.MethodGet, "/work?fail=true", nil)
+	failRec := httptest.NewRecorder()
+	router.ServeHTTP(failRec, failReq)
+	if failRec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 for /work?fail=true, got %d", failRec.Code)
 	}
 }

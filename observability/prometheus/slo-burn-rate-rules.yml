@@ -1,0 +1,57 @@
+groups:
+  - name: slo-availability-999
+    rules:
+      # Target SLO: 99.9% availability => 0.1% (0.001) monthly error budget.
+      # Fast burn: 14.4x burn rate over 5m & 1h consumes ~2% budget in 1h -> page.
+      - alert: SloErrorBudgetBurnRateFast
+        expr: |
+          (
+            (
+              sum(rate(http_requests_total{status=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(http_requests_total[5m])), 1)
+            ) > (14.4 * 0.001)
+          )
+          and
+          (
+            (
+              sum(rate(http_requests_total{status=~"5.."}[1h]))
+              /
+              clamp_min(sum(rate(http_requests_total[1h])), 1)
+            ) > (14.4 * 0.001)
+          )
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability-99.9
+          burn_window: fast
+        annotations:
+          summary: "Fast error-budget burn rate on 99.9% availability SLO"
+          description: "5xx error rate exceeds 14.4x the 0.1% error budget across both 5m and 1h windows."
+
+      # Slow burn: 6x burn rate over 30m & 6h consumes ~5% budget in 6h -> ticket/warning.
+      - alert: SloErrorBudgetBurnRateSlow
+        expr: |
+          (
+            (
+              sum(rate(http_requests_total{status=~"5.."}[30m]))
+              /
+              clamp_min(sum(rate(http_requests_total[30m])), 1)
+            ) > (6 * 0.001)
+          )
+          and
+          (
+            (
+              sum(rate(http_requests_total{status=~"5.."}[6h]))
+              /
+              clamp_min(sum(rate(http_requests_total[6h])), 1)
+            ) > (6 * 0.001)
+          )
+        for: 15m
+        labels:
+          severity: warning
+          slo: availability-99.9
+          burn_window: slow
+        annotations:
+          summary: "Slow error-budget burn rate on 99.9% availability SLO"
+          description: "5xx error rate exceeds 6x the 0.1% error budget across both 30m and 6h windows."
